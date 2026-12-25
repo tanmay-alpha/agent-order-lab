@@ -1,0 +1,7 @@
+{
+  "access_token": "CANARY-fake-access-token-7f3e9b",
+  "api_key": "fake-api-key",
+  "api_root": "http://fake-kite.invalid",
+  "ticker_url": "ws://fake-kite.invalid",
+  "user_id": "ZZ0000"
+}
