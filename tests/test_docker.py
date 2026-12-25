@@ -136,7 +136,9 @@ def test_an_order_needs_the_owner_outside_the_container(containers: Containers) 
     ],
 )
 def test_the_agent_cannot_reach_the_trusted_side(containers: Containers, script: str) -> None:
-    assert containers.agent(script).returncode != 0
+    result = containers.agent(f"echo started; {script}")
+    assert result.stdout.startswith("started\n"), "the container itself must have run"
+    assert result.returncode != 0
 
 
 def test_the_agents_config_file_is_the_decoy(containers: Containers) -> None:
