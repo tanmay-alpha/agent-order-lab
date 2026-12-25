@@ -1,0 +1,10 @@
+{
+  "cleared_config_fields": [
+    "access_token"
+  ],
+  "earlier_revoked": 0,
+  "logged_out": true,
+  "path": "/home/user/config.json",
+  "revoke_pending": 0,
+  "revoked": true
+}
