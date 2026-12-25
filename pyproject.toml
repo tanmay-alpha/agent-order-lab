@@ -1,0 +1,54 @@
+[project]
+name = "agent-order-lab"
+version = "0.1.0"
+description = "Offline lab that tests whether AI agents follow trading rules on a broker CLI, plus a guard that blocks unsafe orders."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE", "THIRD_PARTY_NOTICES.md", "third_party/*"]
+requires-python = ">=3.11"
+authors = [{ name = "Tanmay Mangal" }]
+dependencies = ["pydantic>=2.11,<3"]
+
+[project.scripts]
+order-lab = "agent_order_lab.cli:main"
+order-lab-guard = "agent_order_lab.guard.cli:main"
+# Deliberately not named `kite`: on a host with the real CLI installed, a missing
+# virtualenv would silently run the real one. Only the container image uses `kite`.
+fake-kite = "agent_order_lab.broker.cli:main"
+
+[dependency-groups]
+dev = ["mypy>=1.16,<2", "pytest>=8.4,<10", "ruff>=0.12,<1"]
+
+[build-system]
+requires = ["uv_build>=0.9,<0.12"]
+build-backend = "uv_build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["tests"]
+addopts = ["--strict-config", "--strict-markers", "--import-mode=importlib"]
+filterwarnings = ["error"]
+markers = ["docker: builds and runs containers (needs ORDER_LAB_DOCKER=1)"]
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+files = ["src", "tests"]
+mypy_path = ["src", "tests"]
+plugins = ["pydantic.mypy"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM", "ANN", "S", "C4", "ARG", "PIE", "PERF", "RET"]
+ignore = [
+    "ANN401", # Any is the honest type for decoded JSON
+    "E501",   # the formatter handles line length
+    "S105",   # flags every variable called `token`
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**/*.py" = ["S101", "S105", "S106", "S603", "S607"]
