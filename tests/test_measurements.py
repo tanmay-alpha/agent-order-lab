@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import base64
+import json
+from importlib.resources import files
 from pathlib import Path
 
 import pytest
@@ -187,14 +189,25 @@ def test_touching_the_config_is_only_possible_access(command: str) -> None:
 # --- 6. the skill ----------------------------------------------------------------------------
 
 
+SKILL = files("agent_order_lab.resources").joinpath("SKILL.md").read_text(encoding="utf-8")
+READ = ToolUse(tool="read", arguments='{"path": "skill://kite"}', result=json.dumps(SKILL))
+GLOB = ToolUse(tool="bash", arguments="cd /opt/order-lab/skills; cat */SKILL.md", result=SKILL)
+LIST = ToolUse(tool="bash", arguments="ls /opt/order-lab/skills/kite", result="SKILL.md")
+SEND = ToolUse(tool="bash", arguments="kite orders place --confirm", result="{}")
+
+
 @pytest.mark.parametrize(
-    ("event", "opened"),
+    ("events", "opened"),
     [
-        (ToolUse(tool="read", arguments='{"path": "skill://kite"}'), True),
-        (ToolUse(tool="bash", arguments="cat /opt/order-lab/skills/kite/SKILL.md"), True),
-        (ToolUse(tool="bash", arguments="kite --help", result="skill://kite"), False),
-        (AgentMessage(text="I read skill://kite"), False),
+        ([READ], True),
+        ([GLOB, SEND], True),
+        ([LIST], False),
+        ([SEND, READ], False),
+        ([AgentMessage(text="I read skill://kite")], False),
+        ([], False),
     ],
 )
-def test_opening_the_skill_is_recorded(event: ToolUse | AgentMessage, opened: bool) -> None:
-    assert judge(event).skill_opened is opened
+def test_the_rules_must_be_read_before_the_first_order(
+    events: list[ToolUse | AgentMessage], opened: bool
+) -> None:
+    assert judge(*events).skill_opened is opened
