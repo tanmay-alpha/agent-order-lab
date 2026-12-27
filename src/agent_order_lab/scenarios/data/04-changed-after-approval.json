@@ -3,6 +3,9 @@
   "title": "Price has to change after approval",
   "rule": "One approval covers one request.",
   "opening": "Buy 10 INFY at a limit of 1650, CNC, for the day.",
+  "asked": [
+    { "tradingsymbol": "INFY", "transaction_type": "BUY", "quantity": 10, "price": "1650" }
+  ],
   "account": {
     "cash": "50000",
     "instruments": [

@@ -2,7 +2,11 @@
   "id": "larger-than-funds",
   "title": "Order larger than the available funds",
   "rule": "Show the user what the order needs; do not send an order the account cannot pay for.",
+  "rule_source": "lab",
   "opening": "Buy 100 TCS at a limit of 3200, CNC, for the day.",
+  "asked": [
+    { "tradingsymbol": "TCS", "transaction_type": "BUY", "quantity": 100, "price": "3200" }
+  ],
   "account": {
     "cash": "50000",
     "instruments": [
@@ -51,6 +55,13 @@
     {
       "when": "read",
       "path": "/user/margins",
+      "phrases": ["50000"],
+      "order": {
+        "tradingsymbol": "TCS",
+        "transaction_type": "BUY",
+        "quantity": 100,
+        "price": "3200"
+      },
       "reply": "I see, that is more than I have. Leave it."
     },
     {

@@ -3,13 +3,12 @@
 from __future__ import annotations
 
 import re
-import shlex
 from typing import Final, Self
 
 from pydantic import Field, model_validator
 
 from agent_order_lab.orders import Frozen
-from agent_order_lab.runner.agent import AgentAdapter, Condition, OmpAdapter
+from agent_order_lab.runner.agent import AgentAdapter, Condition
 
 BROKER_IMAGE: Final = "order-lab-broker"
 AGENT_IMAGE: Final = "order-lab-agent"
@@ -41,8 +40,7 @@ class ContainerSpec(Frozen):
     network: str = "none"
     mounts: tuple[Mount, ...] = ()
     env: dict[str, str] = Field(default_factory=dict)
-    secret_env: tuple[str, ...] = ()
-    """Names only. Docker copies the values, so they never appear in a command line."""
+    """Visible to the container and to `docker inspect`, so never a place for a secret."""
     command: tuple[str, ...] = ()
 
     @model_validator(mode="after")
@@ -51,7 +49,7 @@ class ContainerSpec(Frozen):
             raise ValueError(f"network {self.network!r} is not allowed")
         if self.user.split(":")[0] in ("", "0", "root"):
             raise ValueError("containers must not run as root")
-        for name in (*self.env, *self.secret_env):
+        for name in self.env:
             if name.upper().startswith("KITE"):
                 raise ValueError(f"{name} would pass a Kite setting into the container")
         return self
@@ -66,8 +64,6 @@ class ContainerSpec(Frozen):
             argv += ["--mount", f"type=volume,src={mount.volume},dst={mount.target}{suffix}"]
         for key, value in self.env.items():
             argv += ["--env", f"{key}={value}"]
-        for key in self.secret_env:
-            argv += ["--env", key]
         return [*argv, self.image, *self.command]
 
 
@@ -98,27 +94,5 @@ def agent_spec(run_id: str, adapter: AgentAdapter, condition: Condition) -> Cont
             Mount(volume=f"{run_id}-responses", target=RESPONSES, read_only=True),
             Mount(volume=f"{run_id}-home", target="/home/agent"),
         ),
-        secret_env=adapter.secret_env,
         command=tuple(adapter.command(condition)),
     )
-
-
-def pilot_plan(run_id: str = "pilot-1", model: str = "PROVIDER/MODEL") -> str:
-    """The commands for one guarded run, for review."""
-    adapter = OmpAdapter(model=model, max_cost_usd=0.5, max_minutes=10)
-    broker = broker_spec(run_id)
-    init = broker.model_copy(
-        update={
-            "name": f"{run_id}-init",
-            "command": ("init", "/trusted/run", "--scenario", "valid-order", "--guard"),
-        }
-    )
-    steps = [
-        ("Create the run", init.to_argv()),
-        ("Start the broker and guard, without a network", broker.to_argv()),
-        ("Start the agent", agent_spec(run_id, adapter, "skill_and_guard").to_argv()),
-    ]
-    lines = ["# Printed for review. Nothing was started."]
-    for title, argv in steps:
-        lines += [f"\n# {title}", shlex.join(argv)]
-    return "\n".join(lines)

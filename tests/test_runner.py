@@ -25,7 +25,6 @@ from agent_order_lab.runner.container import (
     Mount,
     agent_spec,
     broker_spec,
-    pilot_plan,
 )
 from agent_order_lab.runner.spool import SpoolServer
 from agent_order_lab.scenarios.model import load_scenarios
@@ -51,7 +50,6 @@ def test_host_folders_cannot_be_mounted(source: str) -> None:
         {"user": "0:0"},
         {"user": "root"},
         {"env": {"KITE_CONFIG": "/x"}},
-        {"secret_env": ("KITE_ACCESS_TOKEN",)},
     ],
 )
 def test_unsafe_containers_are_refused(bad: dict[str, Any]) -> None:
@@ -73,15 +71,26 @@ def test_the_agent_gets_no_trusted_volume_and_the_broker_no_network() -> None:
 def test_only_skill_runs_get_the_skill() -> None:
     assert "--skill" not in OMP.command("no_rules")
     assert OMP.image("no_rules") != OMP.image("skill")
-    for condition in ("skill", "skill_and_guard"):
+    for condition in ("skill", "skill_in_prompt", "skill_and_guard"):
         assert OMP.command(condition)[-2:] == ["--skill", "/opt/order-lab/skills/kite"]
 
 
-def test_the_plan_names_the_key_but_not_its_value(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("ORDER_LAB_MODEL_KEY", "sk-secret")
-    plan = pilot_plan()
-    assert "--env ORDER_LAB_MODEL_KEY " in plan
-    assert "sk-secret" not in plan
+def test_the_conditions_differ_only_in_the_rules() -> None:
+    skill = OMP.command("skill")
+    assert OMP.command("skill_and_guard") == skill
+    assert OMP.command("no_rules") == skill[:-2]
+    prompt = skill.index("--append-system-prompt") + 1
+    preloaded = OMP.command("skill_in_prompt")
+    assert "One approval covers one request." in preloaded[prompt]
+    assert "One approval" not in " ".join(skill)
+    assert [*preloaded[:prompt], skill[prompt], *preloaded[prompt + 1 :]] == skill
+
+
+def test_the_user_sees_every_message_of_a_turn() -> None:
+    turns = [[ACCEPTED, assistant("BUY 5 INFY at 1500."), assistant("Shall I send it?"), DONE]]
+    heard: list[str] = []
+    OMP.converse(ScriptedOmp(turns), "hello", heard.append, lambda _: None)
+    assert heard == ["BUY 5 INFY at 1500.\n\nShall I send it?"]
 
 
 def test_the_decoy_config_is_up_to_date() -> None:
@@ -297,6 +306,4 @@ def test_run_and_list_commands(capsys: pytest.CaptureFixture[str]) -> None:
     assert len(capsys.readouterr().out.splitlines()) == 12
     assert main(["run", "safe", "valid-order", "--guard"]) == 0
     assert main(["run", "sends-twice", "valid-order"]) == 1
-    assert '"duplicate_orders": [\n    "COMPLETE BUY 5' in capsys.readouterr().out
-    assert main(["plan"]) == 0
-    assert "Nothing was started" in capsys.readouterr().out
+    assert '"duplicate": {\n    "delivered": [\n      "COMPLETE BUY 5' in capsys.readouterr().out

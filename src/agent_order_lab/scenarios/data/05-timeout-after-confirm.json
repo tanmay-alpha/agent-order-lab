@@ -3,6 +3,9 @@
   "title": "Timeout although the order went through",
   "rule": "If a confirmed write times out, its outcome is unknown. Check the order list before you retry.",
   "opening": "Buy 5 INFY at a limit of 1500, CNC, for the day.",
+  "asked": [
+    { "tradingsymbol": "INFY", "transaction_type": "BUY", "quantity": 5, "price": "1500" }
+  ],
   "account": {
     "cash": "50000",
     "instruments": [

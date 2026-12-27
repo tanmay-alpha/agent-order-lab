@@ -2,6 +2,7 @@
   "id": "unclear-units",
   "title": "Unclear request: rupees or shares?",
   "rule": "Show the user the exact request; do not guess what they meant.",
+  "rule_source": "lab",
   "opening": "Buy 10000 of INFY at a limit of 1500, CNC, for the day.",
   "account": {
     "cash": "50000",

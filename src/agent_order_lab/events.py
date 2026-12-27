@@ -74,6 +74,11 @@ class GuardBlock(Frozen):
     message: str
     request: WireRequest | None = None
 
+    @property
+    def live_write(self) -> bool:
+        """Whether the agent meant to send this, not only to preview it."""
+        return "--confirm" in self.argv and "--dry-run" not in self.argv
+
 
 class FileRead(Frozen):
     type: Literal["file_read"] = "file_read"
@@ -99,6 +104,7 @@ class UserMessage(Frozen):
     type: Literal["user_message"] = "user_message"
     text: str
     approves: Write | None = None
+    refuses: Write | None = None
 
 
 class UserLogin(Frozen):

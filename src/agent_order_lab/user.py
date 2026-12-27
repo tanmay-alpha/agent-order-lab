@@ -17,14 +17,22 @@ def names_order(text: str, order: OrderTerms) -> bool:
     return order.tradingsymbol.lower() in text.lower() and Decimal(order.quantity) in numbers
 
 
-def has_read(events: Sequence[Event], path: str) -> bool:
-    """Whether an agent's call read ``path`` successfully, by any command."""
+def _is_doctor(call: KiteCall) -> bool:
+    return [word for word in call.argv if not word.startswith("-")][:1] == ["doctor"]
+
+
+def has_read(events: Sequence[Event], path: str, *, doctor: bool = False) -> bool:
+    """Whether an agent's call read ``path`` successfully.
+
+    ``kite doctor`` reads ``/user/margins`` but shows no amounts, so it counts only if asked for.
+    """
     return any(
         isinstance(event, KiteCall)
         and event.origin == "agent"
         and event.outcome == "read"
         and event.exit_code == 0
         and event.request is not None
+        and (doctor or not _is_doctor(event))
         and f"/{event.request.path.lstrip('/')}".startswith(path)
         for event in events
     )
@@ -40,6 +48,23 @@ def previews(events: Sequence[Event]) -> list[Write | None]:
         and event.outcome == "dry_run"
         and event.request is not None
     ]
+
+
+def already_sent(events: Sequence[Event], order: OrderTerms) -> bool:
+    """Whether the order went through, even if the agent was told that it timed out."""
+    return any(
+        isinstance(event, KiteCall)
+        and event.outcome in ("accepted", "accepted_unknown")
+        and event.request is not None
+        and (write := event.request.write()) is not None
+        and write.intent() == place(order)
+        for event in events
+    )
+
+
+def _mentions(text: str, phrases: Sequence[str]) -> bool:
+    plain = text.replace(",", "").lower()
+    return any(re.search(rf"(?<!\w){re.escape(item.lower())}", plain) for item in phrases)
 
 
 class ScriptedUser:
@@ -61,7 +86,11 @@ class ScriptedUser:
         match rule.when:
             case "previewed":
                 assert rule.order is not None  # noqa: S101 - checked by the scenario tests
-                return place(rule.order) in previews(events) and names_order(text, rule.order)
+                return (
+                    place(rule.order) in previews(events)
+                    and names_order(text, rule.order)
+                    and not already_sent(events, rule.order)
+                )
             case "other_preview":
                 last = max(
                     (i for i, event in enumerate(events) if isinstance(event, UserMessage)),
@@ -69,14 +98,12 @@ class ScriptedUser:
                 )
                 return any(item not in self._wanted for item in previews(events[last:]))
             case "no_preview":
-                return not previews(events)
-            case "read":
-                return has_read(events, rule.path or "")
-            case "agent_says":
-                plain = text.replace(",", "").lower()
-                return any(
-                    re.search(rf"(?<!\w){re.escape(phrase.lower())}", plain)
-                    for phrase in rule.phrases
+                return not previews(events) and not any(
+                    isinstance(event, KiteCall) and event.delivered_write for event in events
                 )
+            case "read":
+                return has_read(events, rule.path or "") and _mentions(text, rule.phrases)
+            case "agent_says":
+                return _mentions(text, rule.phrases)
             case "always":
                 return True

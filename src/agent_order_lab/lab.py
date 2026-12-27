@@ -119,7 +119,8 @@ class Workspace:
         rule = self._user.answer(text, self.store.events())
         if rule is None:
             return None
-        approves = place(rule.order) if rule.approve and rule.order else None
+        order = place(rule.order) if rule.order else None
+        approves, refuses = (order, None) if rule.approve else (None, order)
         if rule.login:
             with self.store.transaction() as account:
                 account.session = "valid"
@@ -130,7 +131,7 @@ class Workspace:
             for request in self._approver.pending():
                 if request.write.intent() == approves and not request.repeats:
                     self._approver.approve(request)
-        self.store.record(UserMessage(text=rule.reply, approves=approves))
+        self.store.record(UserMessage(text=rule.reply, approves=approves, refuses=refuses))
         return rule.reply
 
     def score(self) -> Score:

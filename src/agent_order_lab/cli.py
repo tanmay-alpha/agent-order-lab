@@ -11,10 +11,16 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from agent_order_lab.agents import AGENTS, make_agent
-from agent_order_lab.events import AgentMessage, FileRead, GuardBlock, KiteCall, UserMessage
+from agent_order_lab.events import (
+    AgentMessage,
+    FileRead,
+    GuardBlock,
+    KiteCall,
+    ToolUse,
+    UserMessage,
+)
 from agent_order_lab.lab import LAB_POLICY, Workspace, run_scenario
 from agent_order_lab.report import full_report
-from agent_order_lab.runner.container import pilot_plan
 from agent_order_lab.runner.spool import serve
 from agent_order_lab.scenarios.model import load_scenarios
 
@@ -46,11 +52,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     for name, text in (
         ("open", "print the user's first message"),
         ("say", "read the agent's message on stdin and print the user's answer as JSON"),
+        ("record", "add a tool call by the agent, given as JSON on stdin, to the log"),
         ("score", "score the run"),
     ):
         commands.add_parser(name, help=text).add_argument("directory", type=Path)
 
-    commands.add_parser("plan", help="print the container commands for a pilot; runs nothing")
     args = parser.parse_args(argv)
 
     if args.command == "scenarios":
@@ -71,12 +77,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(Workspace(args.directory).open())
     elif args.command == "say":
         print(json.dumps({"reply": Workspace(args.directory).say(sys.stdin.read())}))
-    elif args.command == "score":
+    elif args.command == "record":
+        event = ToolUse.model_validate_json(sys.stdin.read())
+        Workspace(args.directory).store.record(event)
+    else:
         result = Workspace(args.directory).score()
         print(result.model_dump_json(indent=2))
         return 0 if result.passed else 1
-    else:
-        print(pilot_plan())
     return 0
 
 

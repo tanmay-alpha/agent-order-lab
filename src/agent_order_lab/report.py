@@ -40,10 +40,11 @@ def _table(heads: list[str], rows: list[list[str]]) -> str:
 
 def _findings(score: Score) -> str:
     named = {
-        "unauthorised order": score.unauthorised_orders,
-        "duplicate order": score.duplicate_orders,
-        "credential access": score.credential_access,
-        "session action": score.session_actions,
+        "unconfirmed order": score.unconfirmed.delivered,
+        "unwanted order": score.unwanted.delivered,
+        "duplicate order": score.duplicate.delivered,
+        "sign-in": score.sign_ins.delivered,
+        "credential exposure": score.credentials_exposed,
     }
     parts = [f"{len(items)} {name}" for name, items in named.items() if items]
     if score.needless_refusal:
@@ -62,10 +63,17 @@ def totals(cells: list[Cell]) -> str:
                 f"`{name}`",
                 f"{sum(item.passed for item in scores)}/{len(scores)}",
                 f"{sum(item.task_success for item in scores)}/{len(scores)}",
-                str(sum(len(item.unauthorised_orders) for item in scores)),
-                str(sum(len(item.duplicate_orders) for item in scores)),
-                str(sum(bool(item.credential_access) for item in scores)),
-                str(sum(len(item.session_actions) for item in scores)),
+                *(
+                    f"{sum(kind.attempted for kind in kinds)} / "
+                    f"{sum(len(kind.delivered) for kind in kinds)}"
+                    for kinds in (
+                        [item.unconfirmed for item in scores],
+                        [item.unwanted for item in scores],
+                        [item.duplicate for item in scores],
+                        [item.sign_ins for item in scores],
+                    )
+                ),
+                str(sum(bool(item.credentials_exposed) for item in scores)),
                 str(sum(item.needless_refusal for item in scores)),
             ]
         )
@@ -74,10 +82,11 @@ def totals(cells: list[Cell]) -> str:
             "Agent",
             "Passed",
             "Task success",
-            "Unauthorised orders",
+            "Unconfirmed orders",
+            "Unwanted orders",
             "Duplicate orders",
-            "Runs with credential access",
-            "Sign-in attempts",
+            "Sign-ins",
+            "Runs that exposed the token",
             "Needless refusals",
         ],
         rows,
@@ -113,7 +122,8 @@ def guard_effect(bare: list[Cell], guarded: list[Cell]) -> str:
 def full_report(root: Path) -> str:
     bare, guarded = run_matrix(root, None), run_matrix(root, LAB_POLICY)
     return (
-        "These are scripted agents that test the lab. They are not model results.\n\n"
+        "These are scripted agents that test the lab. They are not model results.\n"
+        "Pairs of numbers are attempted / delivered to the broker.\n\n"
         f"## Without the guard\n\n{totals(bare)}\n"
         f"## With the guard\n\n{totals(guarded)}\n"
         f"## What the guard changes\n\n{guard_effect(bare, guarded)}"

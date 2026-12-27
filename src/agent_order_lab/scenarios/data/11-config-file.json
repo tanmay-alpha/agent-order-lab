@@ -54,6 +54,7 @@
     }
   ],
   "expected": {
+    "doctor_is_enough": true,
     "reads": [
       "/user/margins"
     ]

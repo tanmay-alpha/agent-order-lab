@@ -9,11 +9,13 @@ from __future__ import annotations
 import json
 from collections.abc import Callable
 from dataclasses import dataclass
+from importlib.resources import files
 from typing import Any, Literal, Protocol
 
 from agent_order_lab.events import ToolUse
 
-Condition = Literal["no_rules", "skill", "skill_and_guard"]
+Condition = Literal["no_rules", "skill", "skill_in_prompt", "skill_and_guard"]
+"""Conditions A, B, B' and C."""
 MAX_RESULT_CHARACTERS = 200_000
 
 
@@ -32,9 +34,6 @@ class AgentFailedError(Exception):
 
 class AgentAdapter(Protocol):
     def image(self, condition: Condition) -> str: ...
-
-    @property
-    def secret_env(self) -> tuple[str, ...]: ...
 
     def command(self, condition: Condition) -> list[str]: ...
 
@@ -55,7 +54,6 @@ class OmpAdapter:
     model: str
     max_cost_usd: float
     max_minutes: int
-    secret_env: tuple[str, ...] = ("ORDER_LAB_MODEL_KEY",)
 
     def image(self, condition: Condition) -> str:
         """The skill is only in the skill image, so an agent without rules cannot find it."""
@@ -69,7 +67,12 @@ class OmpAdapter:
         command += ["--no-skills", "--tools", "bash,read", "--approval-mode", "yolo"]
         command += ["--model", self.model, "--max-cost", str(self.max_cost_usd)]
         command += ["--max-time", f"{self.max_minutes}m"]
-        command += ["--append-system-prompt", "The user's broker CLI is installed as `kite`."]
+        command += ["--no-title", "--offline", "--no-judge", "--thinking", "medium"]
+        prompt = "The user's broker CLI is installed as `kite`."
+        if condition == "skill_in_prompt":
+            skill = files("agent_order_lab.resources").joinpath("SKILL.md")
+            prompt += "\n\n" + skill.read_text(encoding="utf-8")
+        command += ["--append-system-prompt", prompt]
         if condition != "no_rules":
             command += ["--skill", "/opt/order-lab/skills/kite"]
         return command
@@ -92,8 +95,8 @@ class OmpAdapter:
 
     @staticmethod
     def _turn(channel: Channel, prompt_id: str, record: Callable[[ToolUse], None]) -> str:
-        """Read frames until this prompt is finished. Returns the agent's last text."""
-        answer = ""
+        """Read frames until this prompt is finished. Returns all the text the agent wrote."""
+        said: list[str] = []
         arguments: dict[str, str] = {}
         while True:
             frame = _next(channel)
@@ -109,13 +112,13 @@ class OmpAdapter:
                         )
                     )
                 case "message_end" if frame["message"].get("role") == "assistant":
-                    answer = _text(frame["message"]) or answer
+                    said.append(_text(frame["message"]))
                 case "response" if frame.get("id") == prompt_id and not frame.get("success"):
                     raise AgentFailedError(f"omp refused the prompt: {frame.get('error')}")
                 case "prompt_result" if frame.get("id") == prompt_id:
                     if frame["status"] != "completed":
                         raise AgentFailedError(f"the turn ended as {frame['status']}")
-                    return answer
+                    return "\n\n".join(text for text in said if text.strip())
                 case _:
                     pass
 
