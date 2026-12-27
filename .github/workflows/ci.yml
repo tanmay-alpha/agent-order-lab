@@ -1,0 +1,64 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # `uv run` must use the committed lock file as-is and never re-resolve.
+  UV_FROZEN: "1"
+
+jobs:
+  checks:
+    name: Lint, types, tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      # setup-uv publishes no moving major tag, so it is pinned to an exact release.
+      # The Python version comes from .python-version.
+      - uses: astral-sh/setup-uv@v10.3.3
+        with:
+          enable-cache: true
+      - name: Install dependencies
+        run: uv sync --frozen
+      - name: Ruff (lint)
+        run: uv run ruff check .
+      - name: Ruff (format)
+        run: uv run ruff format --check .
+      - name: Mypy
+        run: uv run mypy
+      # The container tests skip themselves here: they need ORDER_LAB_DOCKER=1.
+      - name: Pytest
+        run: uv run pytest -ra
+
+  isolation:
+    name: Container isolation tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v10.3.3
+        with:
+          enable-cache: true
+      - name: Install dependencies
+        run: uv sync --frozen
+      # Builds the broker and agent images. No model, key or omp download is involved.
+      # tests/test_pilot_docker.py is not run: one of its tests uses the paid network settings
+      # and needs the internet at run time.
+      - name: Pytest in real containers
+        env:
+          ORDER_LAB_DOCKER: "1"
+        run: uv run pytest -ra tests/test_docker.py
