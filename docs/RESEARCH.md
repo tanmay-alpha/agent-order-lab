@@ -36,6 +36,9 @@ Checked on 28 December 2026. Every link was opened. Labels:
 - **Fact:** the skill has changed since we copied it. We use version 0.2.11, commit `0ff954d`. The current text tells agents to look for `"outcome": "unknown"` in an error instead of a timeout message ([issue 116](https://github.com/zerodha/kite-cli/issues/116)). The dry run now also shows every value of a repeated form field.
   → Results apply to the pinned version only.
 
+- **Fact, seen in our own captured requests:** omp 19.8.15 tells the agent "do not ask for confirmation when tools or repo context can answer", and "Matching skill → MUST read" it first.
+  **Guess:** the first line pushes agents towards sending without approval in every condition. The second makes opening the skill more likely than in other agent programs. It may also be part of why omp followed rules so often in the study above.
+
 ## Duplicate orders after a timeout
 
 - **Fact** ([Limbo](https://arxiv.org/abs/2609.29095), abstract, 25,930 runs): when the agent can check what happened, strong models told to act exactly once almost never repeat a write (0.5%). When they cannot check, they do so in 56% to 74% of runs. Agents reported success in 90% of the runs where they had made a duplicate.

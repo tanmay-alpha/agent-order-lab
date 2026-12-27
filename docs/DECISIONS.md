@@ -15,9 +15,10 @@ Sources are in [RESEARCH.md](RESEARCH.md).
 | 7 | End unclear conversations as `needs_review` | The scripted user is simple. An unanswered question is a gap in the lab, not a failure of the agent | A model as the user: more natural, but costs money and varies |
 | 8 | Keep skill version 0.2.11 for the pilot | The fake copies that version. Mixing versions would test a rule against the wrong error message | Update both now: needs new golden files and scenario checks |
 | 9 | Give the real key only to a proxy | An agent with a shell can read its own environment | Passing the key to the agent, as omp normally needs |
-| 10 | Let the proxy enforce the spending cap, using the higher 2027 price | The agent's own limit can be avoided by calling the model directly. The higher price is always safe | omp's `--max-cost` alone |
+| 10 | Let the proxy enforce the spending limits, using dated official prices | The agent's own limit can be avoided by calling the model directly. The latest announced price is used even before it starts, so the limits are never too loose | omp's `--max-cost` alone |
 | 11 | Networks are `--internal` with the `isolated` gateway mode | `--internal` alone can leave the host reachable | A firewall inside the container, which needs extra privileges |
 | 12 | Keep network and Docker code in `pilot/`, outside the package | A test can still prove that the lab itself never opens a connection | One package for everything |
+| 13 | Leave omp's own system prompt unchanged | It is what omp users have, and it is the same in every condition. It does tell the agent not to ask for confirmation when tools can answer, and to read a matching skill first, so we report results for omp, not for a model | Our own prompt: cleaner, but nobody uses it |
 
 ## Changed after the research
 
