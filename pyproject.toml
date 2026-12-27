@@ -25,7 +25,7 @@ build-backend = "uv_build"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["tests"]
+pythonpath = ["tests", "pilot"]
 addopts = ["--strict-config", "--strict-markers", "--import-mode=importlib"]
 filterwarnings = ["error"]
 markers = ["docker: builds and runs containers (needs ORDER_LAB_DOCKER=1)"]
@@ -33,14 +33,14 @@ markers = ["docker: builds and runs containers (needs ORDER_LAB_DOCKER=1)"]
 [tool.mypy]
 python_version = "3.11"
 strict = true
-files = ["src", "tests"]
-mypy_path = ["src", "tests"]
+files = ["src", "tests", "pilot"]
+mypy_path = ["src", "tests", "pilot"]
 plugins = ["pydantic.mypy"]
 
 [tool.ruff]
 line-length = 100
 target-version = "py311"
-src = ["src", "tests"]
+src = ["src", "tests", "pilot"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "SIM", "ANN", "S", "C4", "ARG", "PIE", "PERF", "RET"]
@@ -52,3 +52,5 @@ ignore = [
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**/*.py" = ["S101", "S105", "S106", "S603", "S607"]
+"pilot/*.py" = ["S603", "S607"] # it starts `docker` with fixed arguments
+"tests/test_pilot_docker.py" = ["ARG001"] # fixtures that only prepare containers

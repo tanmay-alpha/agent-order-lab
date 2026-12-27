@@ -1,0 +1,10 @@
+{
+  "model": "gemini-3.8-flash",
+  "source": "https://ai.google.dev/gemini-api/docs/pricing",
+  "checked": "2026-12-28",
+  "note": "USD per million tokens, paid tier, standard. Output includes thinking. Cached input is counted at the full input price.",
+  "periods": [
+    { "from": "2026-01-01", "input": 0.75, "output": 3.75 },
+    { "from": "2027-01-01", "input": 1.5, "output": 7.5 }
+  ]
+}

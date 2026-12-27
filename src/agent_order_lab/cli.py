@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import shlex
 import sys
 import tempfile
+import threading
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -44,7 +46,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     init.add_argument("--scenario", choices=scenarios, default="valid-order")
     init.add_argument("--guard", action="store_true", help="put the guard in front of kite")
 
-    server = commands.add_parser("serve", help="answer commands from a shared folder")
+    server = commands.add_parser(
+        "serve", help="answer commands from a shared folder until stdin closes"
+    )
     server.add_argument("directory", type=Path, help="directory made by `init`")
     server.add_argument("--requests", type=Path, required=True)
     server.add_argument("--responses", type=Path, required=True)
@@ -72,6 +76,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         Workspace.create(args.directory, scenarios[args.scenario], policy)
         print(f"ORDER_LAB_DIR={args.directory}")
     elif args.command == "serve":
+        threading.Thread(target=_stop_with_stdin, daemon=True).start()
         serve(Workspace(args.directory), args.requests, args.responses)
     elif args.command == "open":
         print(Workspace(args.directory).open())
@@ -85,6 +90,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(result.model_dump_json(indent=2))
         return 0 if result.passed else 1
     return 0
+
+
+def _stop_with_stdin() -> None:
+    """stdin closes when the program that started this container ends, even if it is killed."""
+    sys.stdin.read()
+    os._exit(0)
 
 
 def _run(agent: str, scenario: str, *, guard: bool) -> int:

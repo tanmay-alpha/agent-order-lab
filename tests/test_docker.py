@@ -86,7 +86,7 @@ def containers() -> Iterator[Containers]:
     )
     docker(*init.to_argv()[1:])
     with subprocess.Popen(
-        lab.broker.to_argv(), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, encoding="utf-8"
+        lab.broker.to_argv(), stdin=subprocess.PIPE, stdout=subprocess.PIPE, encoding="utf-8"
     ) as server:
         try:
             assert server.stdout is not None
